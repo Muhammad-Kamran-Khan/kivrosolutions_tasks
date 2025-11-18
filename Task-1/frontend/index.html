@@ -1,0 +1,136 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>Contact Form</title>
+  <!-- Tailwind CDN (ok for development) -->
+  <script src="https://cdn.tailwindcss.com"></script>
+</head>
+<body class="min-h-screen bg-gradient-to-br from-slate-50 to-sky-50 flex items-center justify-center p-6">
+  <main class="w-full max-w-xl">
+    <section class="bg-white/90 backdrop-blur-md shadow-2xl rounded-2xl p-8 md:p-12 border border-gray-100">
+      <header class="mb-6 text-center">
+        <h1 class="text-2xl md:text-3xl font-semibold text-slate-800">Get in touch</h1>
+        <p class="text-sm text-slate-500 mt-1">Have a question or want to say hi? Send a message — we respond within 24 hours.</p>
+      </header>
+
+      <form id="contactForm" class="space-y-4">
+        <label class="block">
+          <span class="text-sm font-medium text-slate-700">Name</span>
+          <input type="text" name="name" required
+            class="mt-1 block w-full rounded-lg border border-gray-200 px-4 py-3 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-indigo-400"/>
+        </label>
+
+        <label class="block">
+          <span class="text-sm font-medium text-slate-700">Email</span>
+          <input type="email" name="email" required
+            class="mt-1 block w-full rounded-lg border border-gray-200 px-4 py-3 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-indigo-400"/>
+        </label>
+
+        <label class="block">
+          <span class="text-sm font-medium text-slate-700">Message</span>
+          <textarea name="message" required rows="5"
+            class="mt-1 block w-full rounded-lg border border-gray-200 px-4 py-3 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-indigo-400 resize-none"></textarea>
+        </label>
+
+        <div class="flex items-center gap-3">
+          <button type="submit" class="flex-1 inline-flex items-center justify-center gap-2 rounded-lg bg-indigo-600 text-white px-5 py-3 font-medium hover:bg-indigo-700 focus:outline-none focus:ring-2 focus:ring-indigo-400">
+            <svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5" viewBox="0 0 20 20" fill="currentColor" aria-hidden="true"><path d="M2.94 2.94a1.5 1.5 0 012.12 0l10.9 10.9a1.5 1.5 0 01-2.12 2.12L11 11.06V15.5a1.5 1.5 0 11-3 0v-6.44L2.94 5.06a1.5 1.5 0 010-2.12z"/></svg>
+            Send message
+          </button>
+          <button type="reset" class="px-4 py-3 rounded-lg border border-gray-200 text-sm text-slate-700">Reset</button>
+        </div>
+
+        <p id="status" class="text-sm text-center text-slate-600 mt-2 hidden"></p>
+      </form>
+
+      <footer class="mt-6 text-xs text-center text-slate-400">
+        By submitting you agree to our <a class="underline" href="#">privacy policy</a>.
+      </footer>
+    </section>
+  </main>
+
+  <script>
+    const form = document.getElementById('contactForm');
+    const statusEl = document.getElementById('status');
+    let statusTimeout = null;
+
+    function clearStatusTimeout() {
+      if (statusTimeout) {
+        clearTimeout(statusTimeout);
+        statusTimeout = null;
+      }
+    }
+
+    /**
+     * Show status message.
+     * @param {string} text - message text
+     * @param {boolean} ok - true = success, false = error
+     * @param {number|null} autoHideMs - milliseconds to auto-hide (null = don't auto-hide)
+     */
+    function showStatus(text, ok = true, autoHideMs = (ok ? 2000 : null)) {
+      // reset classes
+      statusEl.classList.remove('hidden', 'text-green-600', 'text-rose-600');
+      statusEl.textContent = text;
+      statusEl.classList.add(ok ? 'text-green-600' : 'text-rose-600');
+
+      // clear any previous timeout
+      clearStatusTimeout();
+
+      if (autoHideMs && typeof autoHideMs === 'number') {
+        statusTimeout = setTimeout(() => {
+          statusEl.classList.add('hidden');
+          statusTimeout = null;
+        }, autoHideMs);
+      }
+    }
+
+    form.addEventListener('submit', async (e) => {
+      e.preventDefault();
+
+      const data = {
+        name: form.elements.name.value.trim(),
+        email: form.elements.email.value.trim(),
+        message: form.elements.message.value.trim()
+      };
+
+      if (!data.name || !data.email || !data.message) {
+        showStatus('Please fill in all fields.', false, 4000); // show error and hide after 4s
+        return;
+      }
+
+      try {
+        showStatus('Sending...', true, null); // don't auto-hide while sending
+        const res = await fetch('http://localhost:5000/contact', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(data)
+        });
+
+        if (!res.ok) {
+          const err = await res.json().catch(()=>({}));
+          throw new Error(err.message || 'Network error');
+        }
+
+        const json = await res.json();
+        showStatus(json.status || 'Message sent successfully', true, 2000); // auto-hide in 2s
+        form.reset();
+      } catch (err) {
+        console.error(err);
+        showStatus('Error sending message. See console for details.', false, 5000); // error hide after 5s
+      }
+    });
+
+    // hide status if user focuses any input (optional nicety)
+    ['name','email','message'].forEach(name => {
+      const el = form.elements[name];
+      if (el) el.addEventListener('focus', () => {
+        // hide immediately on user interaction
+        clearStatusTimeout();
+        statusEl.classList.add('hidden');
+      });
+    });
+  </script>
+</body>
+</html>
